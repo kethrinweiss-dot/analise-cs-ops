@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seazone CS Ops — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:         #0d1117;
+  --card:       #161b22;
+  --border:     #30363d;
+  --accent:     #2563eb;
+  --accent2:    #7c3aed;
+  --green:      #22c55e;
+  --red:        #ef4444;
+  --amber:      #f59e0b;
+  --text:       #e6edf3;
+  --muted:      #8b949e;
+  --radius:     12px;
+}
+html { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background: var(--bg); color: var(--text); }
+body { min-height: 100vh; }
+
+/* ── Header / Search ── */
+.topbar {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.logo { font-size: 18px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.logo span { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 6px; }
+.search-wrap {
+  display: flex; gap: 8px; flex: 1; max-width: 420px; min-width: 240px;
+}
+.search-wrap input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 14px; color: var(--text); font-size: 14px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  transition: border-color .2s;
+}
+.search-wrap input:focus { outline: none; border-color: var(--accent); }
+.search-wrap input::placeholder { text-transform: none; color: var(--muted); letter-spacing: 0; }
+.btn {
+  background: var(--accent); color: #fff; border: none; border-radius: 8px;
+  padding: 9px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: opacity .2s;
+}
+.btn:hover { opacity: .85; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.status-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+  background: var(--muted);
+}
+.status-dot.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-dot.offline { background: var(--red); }
+.status-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* ── Main layout ── */
+.main { padding: 24px; max-width: 1300px; margin: 0 auto; }
+
+/* ── States ── */
+.state-panel {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 48px 32px; text-align: center; margin-top: 32px;
+}
+.state-panel h2 { font-size: 20px; margin-bottom: 12px; }
+.state-panel p  { color: var(--muted); font-size: 14px; line-height: 1.7; max-width: 520px; margin: 0 auto; }
+.state-panel code {
+  background: #0d1117; border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px 8px; font-size: 13px; color: var(--amber);
+}
+.spinner {
+  width: 44px; height: 44px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.8s linear infinite; margin: 0 auto 20px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Property header ── */
+.prop-header {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px 24px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.prop-code {
+  background: var(--accent); color: #fff; border-radius: 8px;
+  padding: 8px 16px; font-size: 20px; font-weight: 700; letter-spacing: 1px;
+}
+.prop-meta { flex: 1; }
+.prop-name { font-size: 18px; font-weight: 600; }
+.prop-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.tag {
+  background: #1f2937; border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px; font-size: 12px; color: var(--muted);
+}
+.tag.green  { border-color: var(--green); color: var(--green); background: rgba(34,197,94,.08); }
+.tag.amber  { border-color: var(--amber); color: var(--amber); background: rgba(245,158,11,.08); }
+.tag.red    { border-color: var(--red);   color: var(--red);   background: rgba(239,68,68,.08); }
+.tag.blue   { border-color: var(--accent); color: var(--accent); background: rgba(37,99,235,.08); }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+.tab-btn {
+  background: transparent; border: 1px solid transparent;
+  border-radius: 8px; padding: 8px 18px; color: var(--muted);
+  font-size: 14px; cursor: pointer; transition: all .2s;
+}
+.tab-btn.active {
+  background: var(--card); border-color: var(--border); color: var(--text);
+}
+
+/* ── Grid ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+/* ── Cards ── */
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px;
+}
+.card-title {
+  font-size: 13px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .5px; margin-bottom: 16px;
+}
+.chart-container { position: relative; height: 220px; }
+
+/* ── KPI Pills ── */
+.kpi-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.kpi {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px; flex: 1; min-width: 140px;
+}
+.kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.kpi-value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+.kpi-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.kpi-value.up   { color: var(--green); }
+.kpi-value.down { color: var(--red); }
+.kpi-value.neutral { color: var(--text); }
+
+/* ── Tables ── */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { color: var(--muted); font-weight: 600; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+td { padding: 8px 10px; border-bottom: 1px solid #1c2128; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,.02); }
+
+/* ── Calendar ── */
+.cal-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+  font-size: 12px; margin-top: 8px;
+}
+.cal-day-hdr { text-align: center; color: var(--muted); padding: 4px 0; font-size: 11px; }
+.cal-day {
+  aspect-ratio: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; border-radius: 6px;
+  border: 1px solid var(--border); gap: 1px;
+}
+.cal-day .day-n  { font-size: 11px; color: var(--muted); }
+.cal-day .day-p  { font-size: 11px; font-weight: 600; }
+.cal-day.low    { border-color: var(--green);  background: rgba(34,197,94,.08); }
+.cal-day.mid    { border-color: var(--amber);  background: rgba(245,158,11,.08); }
+.cal-day.high   { border-color: var(--red);    background: rgba(239,68,68,.08); }
+.cal-day.empty  { border-color: transparent; background: transparent; }
+.cal-day.booked { border-color: #4b5563; background: rgba(75,85,99,.2); }
+
+/* ── Analysis tab ── */
+.alert-card {
+  background: var(--card); border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0; padding: 14px 18px;
+  margin-bottom: 10px;
+}
+.alert-card.warn  { border-left-color: var(--amber); }
+.alert-card.danger { border-left-color: var(--red); }
+.alert-card.good   { border-left-color: var(--green); }
+.alert-card h4 { font-size: 14px; margin-bottom: 4px; }
+.alert-card p  { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+/* ── Setup instructions ── */
+.setup-steps { text-align: left; max-width: 600px; margin: 24px auto 0; }
+.step {
+  background: #161b22; border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px; margin-bottom: 8px;
+}
+.step-num {
+  background: var(--accent); color: #fff; width: 24px; height: 24px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; margin-right: 10px; vertical-align: middle;
+}
+.step p { font-size: 13px; color: var(--muted); margin-top: 6px; margin-left: 34px; line-height: 1.6; }
+.copy-btn {
+  background: #21262d; border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--text);
+  float: right; transition: background .2s;
+}
+.copy-btn:hover { background: #30363d; }
+
+/* ── Responsivo ── */
+@media (max-width: 600px) { .main { padding: 12px; } .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- ── Top bar ─────────────────────────────────────────────────── -->
+<div class="topbar">
+  <div class="logo">Seazone <span>CS Ops</span></div>
+  <div class="search-wrap">
+    <input id="code-input" type="text" placeholder="Código do imóvel (ex: SCO0014)"
+           maxlength="12" autocomplete="off" />
+    <button class="btn" id="search-btn" onclick="buscar()">Buscar</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:6px;">
+    <div class="status-dot" id="srv-dot"></div>
+    <span class="status-label" id="srv-label">verificando servidor…</span>
+  </div>
+</div>
+
+<!-- ── Main ────────────────────────────────────────────────────── -->
+<div class="main" id="main">
+
+  <!-- Estado inicial -->
+  <div class="state-panel" id="state-idle">
+    <div style="font-size:48px;margin-bottom:16px;">🏖️</div>
+    <h2>Digite o código do imóvel para começar</h2>
+    <p>Busque qualquer imóvel da carteira para ver performance, concorrentes, preços especiais e análise de IA em tempo real.</p>
+  </div>
+
+  <!-- Loading -->
+  <div class="state-panel" id="state-loading" style="display:none;">
+    <div class="spinner"></div>
+    <h2>Carregando dados…</h2>
+    <p id="loading-sub">Consultando data lake. Pode levar até 30 segundos.</p>
+  </div>
+
+  <!-- Erro -->
+  <div class="state-panel" id="state-error" style="display:none;">
+    <div style="font-size:48px;margin-bottom:16px;">⚠️</div>
+    <h2 id="error-title">Erro</h2>
+    <p id="error-body"></p>
+  </div>
+
+  <!-- Servidor offline -->
+  <div class="state-panel" id="state-offline" style="display:none;">
+    <div style="font-size:48px;margin-bottom:16px;">🔌</div>
+    <h2>Servidor local não encontrado</h2>
+    <p>O dashboard precisa do servidor Python rodando em <code>http://localhost:8000</code>.</p>
+    <div class="setup-steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <strong>Instale Python</strong>
+        <button class="copy-btn" onclick="window.open('https://www.python.org/downloads/windows/')">Abrir ↗</button>
+        <p>Baixe em <code>python.org/downloads</code> e marque <em>"Add Python to PATH"</em> durante a instalação.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <strong>Instale as dependências</strong>
+        <button class="copy-btn" onclick="copyText('install.bat')">Copiar</button>
+        <p>Na pasta <code>seazone_server</code> (em Downloads), clique duas vezes em <code>install.bat</code>.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <strong>Configure credenciais AWS + GCP</strong>
+        <button class="copy-btn" onclick="copyText('start.bat')">Copiar</button>
+        <p>Edite <code>start.bat</code> com suas credenciais (peça ao DevOps as chaves AWS e o JSON da GCP).</p>
+      </div>
+      <div class="step">
+        <span class="step-num">4</span>
+        <strong>Inicie o servidor</strong>
+        <p>Clique duas vezes em <code>start.bat</code> — mantenha a janela aberta enquanto usa o dashboard.</p>
+      </div>
+    </div>
+    <br>
+    <button class="btn" onclick="carregarDemo()" style="background:var(--accent2);">
+      Ver demo (SCO0014)
+    </button>
+  </div>
+
+  <!-- Dashboard (oculto até ter dados) -->
+  <div id="dashboard" style="display:none;">
+
+    <!-- Cabeçalho do imóvel -->
+    <div class="prop-header" id="prop-header"></div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('dados')">📊 Dados</button>
+      <button class="tab-btn"        onclick="switchTab('analise')">🤖 Análise IA</button>
+    </div>
+
+    <!-- Tab: Dados -->
+    <div id="tab-dados">
+      <!-- KPIs do último mês fechado -->
+      <div class="kpi-row" id="kpi-row"></div>
+
+      <!-- Gráficos -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">📈 Faturamento Mensal (R$)</div>
+          <div class="chart-container"><canvas id="chart-fat"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🏠 Ocupação Mensal (%)</div>
+          <div class="chart-container"><canvas id="chart-occ"></canvas></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">💰 Preço Médio Diário (R$)</div>
+          <div class="chart-container"><canvas id="chart-prc"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🔒 Dias Bloqueados</div>
+          <div class="chart-container"><canvas id="chart-bloq"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Preços especiais -->
+        <div class="card">
+          <div class="card-title">⭐ Preços Especiais Ativos</div>
+          <div id="precos-especiais-content"></div>
+        </div>
+        <!-- Grupos -->
+        <div class="card">
+          <div class="card-title">🗂️ Grupos e Categoria</div>
+          <div id="grupos-content"></div>
+        </div>
+      </div>
+
+      <!-- Calendário preços futuros -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">📅 Preços Ofertados — Próximos 30 Dias</div>
+        <div id="calendario-content"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Análise IA -->
+    <div id="tab-analise" style="display:none;">
+      <div class="grid-2">
+        <div>
+          <div class="card-title" style="margin-bottom:12px;">🚨 Alertas</div>
+          <div id="alertas-content"></div>
+        </div>
+        <div>
+          <div class="card-title" style="margin-bottom:12px;">💡 Recomendações</div>
+          <div id="recomendacoes-content"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <div class="card-title">📋 Suporte a Decisão RM</div>
+        <div id="rm-support-content" style="font-size:13px;color:var(--muted);line-height:1.8;"></div>
+      </div>
+    </div>
+
+  </div><!-- /#dashboard -->
+
+</div><!-- /#main -->
+
+<script>
+// ── Estado global ────────────────────────────────────────────────
+let charts = {};
+let currentData = null;
+const SERVER = 'http://localhost:8000';
+
+// ── Verificação de servidor ──────────────────────────────────────
+async function checkServer() {
+  const dot = document.getElementById('srv-dot');
+  const lbl = document.getElementById('srv-label');
+  try {
+    const r = await fetch(`${SERVER}/health`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      dot.className = 'status-dot online';
+      lbl.textContent = 'Servidor online';
+      return true;
+    }
+  } catch (e) {}
+  dot.className = 'status-dot offline';
+  lbl.textContent = 'Servidor offline';
+  return false;
+}
+
+// ── Input handler ────────────────────────────────────────────────
+document.getElementById('code-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') buscar();
+});
+
+async function buscar() {
+  const raw = document.getElementById('code-input').value.trim().toUpperCase();
+  if (!raw) return;
+
+  showState('loading');
+  document.getElementById('search-btn').disabled = true;
+
+  const online = await checkServer();
+  if (!online) {
+    document.getElementById('search-btn').disabled = false;
+    showState('offline');
+    return;
+  }
+
+  try {
+    const res = await fetch(`${SERVER}/api/imovel/${encodeURIComponent(raw)}`, {
+      signal: AbortSignal.timeout(60000)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showError(data.detail || `HTTP ${res.status}`);
+    } else {
+      renderDashboard(data);
+    }
+  } catch (e) {
+    if (e.name === 'TimeoutError' || e.name === 'TypeError') {
+      showState('offline');
+    } else {
+      showError(e.message);
+    }
+  } finally {
+    document.getElementById('search-btn').disabled = false;
+  }
+}
+
+// ── States ───────────────────────────────────────────────────────
+function showState(s) {
+  ['idle','loading','error','offline'].forEach(id => {
+    document.getElementById(`state-${id}`).style.display = (id === s) ? '' : 'none';
+  });
+  document.getElementById('dashboard').style.display = 'none';
+}
+function showError(msg) {
+  document.getElementById('error-body').textContent = msg;
+  showState('error');
+}
+
+// ── Render dashboard ─────────────────────────────────────────────
+function renderDashboard(data) {
+  currentData = data;
+  hideStates();
+  document.getElementById('dashboard').style.display = '';
+
+  renderPropHeader(data);
+  renderKPIs(data);
+  renderCharts(data);
+  renderPrecosEspeciais(data);
+  renderGrupos(data);
+  renderCalendario(data);
+  renderAnalise(data);
+}
+
+function hideStates() {
+  ['idle','loading','error','offline'].forEach(id => {
+    document.getElementById(`state-${id}`).style.display = 'none';
+  });
+}
+
+// ── Cabeçalho do imóvel ──────────────────────────────────────────
+function renderPropHeader(d) {
+  const info   = d.info || {};
+  const grupos = d.grupos || [];
+  const catGrp = grupos.find(g => g.group_type === 'Categoria');
+  const polGrp = grupos.find(g => g.group_type === 'Poligono' || g.group_type === 'Polygon');
+  const strGrp = grupos.find(g => g.group_type === 'Strata');
+
+  const statusColor = info.status === 'Active' ? 'green' : (info.status === 'Inactive' ? 'red' : 'amber');
+
+  const tags = [
+    `<span class="tag ${statusColor}">${info.status || '—'}</span>`,
+    catGrp ? `<span class="tag blue">Categoria: ${catGrp.group_name}</span>` : '',
+    polGrp ? `<span class="tag">${polGrp.group_name}</span>` : '',
+    strGrp ? `<span class="tag">${strGrp.group_name}</span>` : '',
+    info.activation_date ? `<span class="tag">Ativação: ${fmtDate(info.activation_date)}</span>` : '',
+  ].filter(Boolean).join('');
+
+  document.getElementById('prop-header').innerHTML = `
+    <div class="prop-code">${d.code}</div>
+    <div class="prop-meta">
+      <div class="prop-name">${d.code}</div>
+      <div class="prop-tags">${tags}</div>
+    </div>
+    ${d.warnings ? `<span class="tag amber">⚠️ ${d.warnings.length} aviso(s)</span>` : ''}
+  `;
+}
+
+// ── KPIs ─────────────────────────────────────────────────────────
+function renderKPIs(d) {
+  const perf = (d.performance || []).slice().sort((a,b) => a.mes > b.mes ? 1 : -1);
+  if (!perf.length) { document.getElementById('kpi-row').innerHTML = ''; return; }
+
+  // Pega o mês mais recente completo
+  const last = perf[perf.length - 1];
+  const prev = perf.length > 1 ? perf[perf.length - 2] : null;
+
+  const fatI = last.fat_imovel || 0;
+  const fatC = last.fat_concorrentes || 0;
+  const occI = last.occ_imovel || 0;
+  const occC = last.occ_concorrentes || 0;
+  const prcI = last.preco_imovel || 0;
+  const prcC = last.preco_concorrentes || 0;
+  const nComp = last.n_concorrentes || 0;
+
+  const fatDelta = prev ? ((fatI - (prev.fat_imovel||0)) / (prev.fat_imovel||1) * 100) : null;
+  const occDelta = prev ? (occI - (prev.occ_imovel||0)) : null;
+
+  document.getElementById('kpi-row').innerHTML = `
+    ${kpiCard('Faturamento', `R$ ${fmtNum(fatI)}`,
+      fatDelta != null ? `${fatDelta >= 0 ? '+' : ''}${fatDelta.toFixed(1)}% vs mês ant.` : 'último mês',
+      fatDelta == null ? 'neutral' : fatDelta >= 0 ? 'up' : 'down')}
+    ${kpiCard('Ocupação', `${occI.toFixed(1)}%`,
+      occDelta != null ? `${occDelta >= 0 ? '+' : ''}${occDelta.toFixed(1)}pp vs mês ant.` : 'último mês',
+      occDelta == null ? 'neutral' : occDelta >= 0 ? 'up' : 'down')}
+    ${kpiCard('Preço Médio', `R$ ${fmtNum(prcI)}`,
+      prcC > 0 ? `Concorrentes: R$ ${fmtNum(prcC)}` : 'último mês', 'neutral')}
+    ${kpiCard('Concorrentes', nComp, `Occ. média: ${occC.toFixed(1)}%`, 'neutral')}
+  `;
+}
+
+function kpiCard(label, value, sub, colorClass) {
+  return `<div class="kpi">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value ${colorClass}">${value}</div>
+    <div class="kpi-sub">${sub}</div>
+  </div>`;
+}
+
+// ── Charts ───────────────────────────────────────────────────────
+function renderCharts(d) {
+  const perf = (d.performance || []).slice().sort((a,b) => a.mes > b.mes ? 1 : -1);
+  if (!perf.length) return;
+
+  const labels = perf.map(p => fmtMes(p.mes));
+  const FAT_I  = perf.map(p => p.fat_imovel || 0);
+  const FAT_C  = perf.map(p => p.fat_concorrentes || 0);
+  const OCC_I  = perf.map(p => p.occ_imovel || 0);
+  const OCC_C  = perf.map(p => p.occ_concorrentes || 0);
+  const PRC_I  = perf.map(p => p.preco_imovel || 0);
+  const PRC_C  = perf.map(p => p.preco_concorrentes || 0);
+  const BLOQ   = perf.map(p => p.dias_bloqueados || 0);
+
+  const chartOpts = (yLabel) => ({
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#8b949e', font: { size: 11 } } } },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 10 } }, grid: { color: '#21262d' } },
+      y: { ticks: { color: '#8b949e', font: { size: 10 } }, grid: { color: '#21262d' },
+           title: { display: false } }
+    }
+  });
+
+  makeChart('chart-fat', 'bar', labels, [
+    { label: 'Imóvel (R$)',       data: FAT_I, backgroundColor: 'rgba(37,99,235,.7)', borderRadius: 4 },
+    { label: 'Concorrentes (R$)', data: FAT_C, backgroundColor: 'rgba(124,58,237,.5)', borderRadius: 4 },
+  ], chartOpts());
+
+  makeChart('chart-occ', 'line', labels, [
+    { label: 'Imóvel (%)',        data: OCC_I, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.12)', tension: .3, fill: true, pointRadius: 3 },
+    { label: 'Concorrentes (%)',  data: OCC_C, borderColor: '#7c3aed', backgroundColor: 'rgba(124,58,237,.08)', tension: .3, fill: true, pointRadius: 3 },
+  ], chartOpts());
+
+  makeChart('chart-prc', 'line', labels, [
+    { label: 'Imóvel (R$)',       data: PRC_I, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,.12)', tension: .3, fill: true, pointRadius: 3 },
+    { label: 'Concorrentes (R$)', data: PRC_C, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,.08)', tension: .3, fill: true, pointRadius: 3 },
+  ], chartOpts());
+
+  makeChart('chart-bloq', 'bar', labels, [
+    { label: 'Dias bloqueados', data: BLOQ, backgroundColor: 'rgba(239,68,68,.6)', borderRadius: 4 },
+  ], chartOpts());
+}
+
+function makeChart(id, type, labels, datasets, options) {
+  if (charts[id]) { charts[id].destroy(); }
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, { type, data: { labels, datasets }, options });
+}
+
+// ── Preços especiais ─────────────────────────────────────────────
+function renderPrecosEspeciais(d) {
+  const sp = d.precos_especiais || [];
+  const el = document.getElementById('precos-especiais-content');
+  if (!sp.length) {
+    el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Nenhum preço especial ativo.</p>';
+    return;
+  }
+  const rows = sp.map(p => `
+    <tr>
+      <td><span class="tag ${p.price_type === 'Fixo' ? 'blue' : p.price_type === 'Mínimo' ? 'green' : 'amber'}">${p.price_type}</span></td>
+      <td style="font-weight:600;">R$ ${fmtNum(p.value)}</td>
+      <td style="color:var(--muted);">${p.start_date ? fmtDate(p.start_date) : '—'}</td>
+      <td style="color:var(--muted);">${p.end_date ? fmtDate(p.end_date) : 'indeterminado'}</td>
+      <td style="color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.note || ''}</td>
+    </tr>`).join('');
+  el.innerHTML = `<table><thead><tr><th>Tipo</th><th>Valor</th><th>Início</th><th>Fim</th><th>Nota</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ── Grupos ───────────────────────────────────────────────────────
+function renderGrupos(d) {
+  const gs = d.grupos || [];
+  const el = document.getElementById('grupos-content');
+  if (!gs.length) {
+    el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Nenhum grupo encontrado.</p>';
+    return;
+  }
+  const rows = gs.map(g => `
+    <tr>
+      <td style="color:var(--muted);">${g.group_type}</td>
+      <td style="font-weight:500;">${g.group_name}</td>
+    </tr>`).join('');
+  el.innerHTML = `<table><thead><tr><th>Tipo</th><th>Nome</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ── Calendário ───────────────────────────────────────────────────
+function renderCalendario(d) {
+  const cal  = d.calendario || [];
+  const el   = document.getElementById('calendario-content');
+  if (!cal.length) {
+    el.innerHTML = '<p style="color:var(--muted);font-size:13px;">Preços futuros indisponíveis.</p>';
+    return;
+  }
+
+  // Indexa por data → preço mínimo
+  const byDate = {};
+  cal.forEach(c => {
+    const k = c.date ? c.date.substring(0, 10) : '';
+    if (!k) return;
+    if (!byDate[k] || c.price < byDate[k].price) {
+      byDate[k] = { price: c.price, min_stay: c.min_stay };
+    }
+  });
+
+  // Calcula P10/P90 para coloração
+  const prices = Object.values(byDate).map(v => v.price).filter(Boolean).sort((a,b) => a-b);
+  const p25 = prices[Math.floor(prices.length * 0.25)] || 0;
+  const p75 = prices[Math.floor(prices.length * 0.75)] || Infinity;
+
+  // Monta os 30 dias a partir de hoje
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const days = [];
+  for (let i = 0; i < 30; i++) {
+    const d2 = new Date(today); d2.setDate(today.getDate() + i);
+    days.push(d2);
+  }
+
+  // Preenche semana parcial no início
+  const firstDow = days[0].getDay(); // 0=Dom
+  const blanks = Array(firstDow).fill(null);
+
+  const hdrs = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(h =>
+    `<div class="cal-day-hdr">${h}</div>`).join('');
+
+  const cells = [
+    ...blanks.map(() => `<div class="cal-day empty"></div>`),
+    ...days.map(d2 => {
+      const k = d2.toISOString().substring(0,10);
+      const info = byDate[k];
+      const dn = d2.getDate();
+      if (!info) return `<div class="cal-day booked"><div class="day-n">${dn}</div><div class="day-p">—</div></div>`;
+      const cls = info.price <= p25 ? 'low' : info.price >= p75 ? 'high' : 'mid';
+      return `<div class="cal-day ${cls}">
+        <div class="day-n">${dn}</div>
+        <div class="day-p">R$${fmtNum(info.price)}</div>
+      </div>`;
+    })
+  ].join('');
+
+  // Legenda
+  const minP = prices[0] || 0;
+  const maxP = prices[prices.length-1] || 0;
+  const legend = `
+    <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-bottom:10px;color:var(--muted);">
+      <span style="color:var(--green);">■ Abaixo de R$${fmtNum(p25)} (baixo)</span>
+      <span style="color:var(--amber);">■ R$${fmtNum(p25)}–${fmtNum(p75)} (médio)</span>
+      <span style="color:var(--red);">■ Acima de R$${fmtNum(p75)} (alto)</span>
+      <span>■ Indisponível / bloqueado</span>
+      <span>Intervalo: R$${fmtNum(minP)}–${fmtNum(maxP)}</span>
+    </div>`;
+
+  el.innerHTML = legend + `<div class="cal-grid">${hdrs}${cells}</div>`;
+}
+
+// ── Análise IA ───────────────────────────────────────────────────
+function renderAnalise(d) {
+  const perf  = (d.performance || []).slice().sort((a,b) => a.mes > b.mes ? 1 : -1);
+  const sp    = d.precos_especiais || [];
+  const cal   = d.calendario || [];
+  const info  = d.info || {};
+
+  const alertas = [];
+  const recs    = [];
+
+  if (perf.length >= 2) {
+    const last = perf[perf.length - 1];
+    const prev = perf[perf.length - 2];
+    const fatI = last.fat_imovel || 0;
+    const fatC = last.fat_concorrentes || 0;
+    const occI = last.occ_imovel || 0;
+    const occC = last.occ_concorrentes || 0;
+    const prcI = last.preco_imovel || 0;
+    const prcC = last.preco_concorrentes || 0;
+
+    // Ocupação abaixo dos concorrentes
+    if (occI < occC - 10) {
+      alertas.push({ type: 'danger', title: '🔴 Ocupação muito abaixo dos concorrentes',
+        body: `Ocupação ${occI.toFixed(1)}% vs ${occC.toFixed(1)}% dos concorrentes (${(occC-occI).toFixed(1)}pp de diferença). Revisar estratégia de preços ou mínimo de estadias.` });
+    } else if (occI < occC - 5) {
+      alertas.push({ type: 'warn', title: '🟡 Ocupação abaixo dos concorrentes',
+        body: `Ocupação ${occI.toFixed(1)}% vs ${occC.toFixed(1)}% dos concorrentes. Monitorar evolução.` });
+    } else if (occI > occC + 10) {
+      alertas.push({ type: 'good', title: '🟢 Ocupação acima dos concorrentes',
+        body: `Ocupação ${occI.toFixed(1)}% vs ${occC.toFixed(1)}% — possível oportunidade de aumento de preço.` });
+    }
+
+    // Preço
+    if (prcI > 0 && prcC > 0) {
+      const diffPrc = ((prcI - prcC) / prcC * 100);
+      if (diffPrc > 25) {
+        alertas.push({ type: 'warn', title: '🟡 Preço significativamente acima dos concorrentes',
+          body: `Preço médio R$${fmtNum(prcI)} vs R$${fmtNum(prcC)} dos concorrentes (+${diffPrc.toFixed(0)}%). Verificar se justificado por amenities/localização.` });
+      } else if (diffPrc < -20) {
+        recs.push({ type: 'info', title: '💡 Potencial de aumento de preço',
+          body: `Preço médio R$${fmtNum(prcI)} está ${Math.abs(diffPrc).toFixed(0)}% abaixo dos concorrentes (R$${fmtNum(prcC)}). Revisar piso de preços no Sirius.` });
+      }
+    }
+
+    // Faturamento trend
+    const fatPrev = prev.fat_imovel || 0;
+    if (fatI < fatPrev * 0.7) {
+      alertas.push({ type: 'danger', title: '🔴 Queda forte de faturamento',
+        body: `Faturamento caiu ${(((fatPrev-fatI)/fatPrev)*100).toFixed(0)}% vs mês anterior (R$${fmtNum(fatPrev)} → R$${fmtNum(fatI)}). Investigar causas.` });
+    }
+  }
+
+  // Preços especiais
+  const hasMin = sp.some(p => p.price_type === 'Mínimo');
+  const hasMax = sp.some(p => p.price_type === 'Máximo');
+  if (!hasMin) {
+    recs.push({ type: 'info', title: '💡 Sem preço mínimo configurado',
+      body: 'Nenhuma regra de preço mínimo ativa. Considere proteger o imóvel contra preços muito baixos.' });
+  }
+  if (hasMax) {
+    alertas.push({ type: 'warn', title: '🟡 Preço máximo configurado',
+      body: 'Há um preço máximo ativo — isso pode limitar faturamento em períodos de alta demanda.' });
+  }
+
+  // Calendário — check disponibilidade próximos 15 dias
+  const today = new Date(); today.setHours(0,0,0,0);
+  const cal15 = cal.filter(c => {
+    const d2 = new Date(c.date);
+    return d2 >= today && d2 <= new Date(today.getTime() + 15*86400000);
+  });
+  if (cal15.length === 0 && cal.length > 0) {
+    alertas.push({ type: 'warn', title: '🟡 Sem preços nos próximos 15 dias',
+      body: 'Nenhum preço ofertado nos próximos 15 dias — o imóvel pode estar bloqueado ou sem disponibilidade.' });
+  }
+
+  if (!alertas.length) {
+    alertas.push({ type: 'good', title: '🟢 Nenhum alerta crítico', body: 'Imóvel sem alertas relevantes no período analisado.' });
+  }
+  if (!recs.length) {
+    recs.push({ type: 'info', title: '✅ Sem recomendações pendentes', body: 'Configuração atual parece adequada com base nos dados disponíveis.' });
+  }
+
+  document.getElementById('alertas-content').innerHTML =
+    alertas.map(a => `<div class="alert-card ${a.type === 'danger' ? 'danger' : a.type === 'warn' ? 'warn' : 'good'}">
+      <h4>${a.title}</h4><p>${a.body}</p></div>`).join('');
+
+  document.getElementById('recomendacoes-content').innerHTML =
+    recs.map(r => `<div class="alert-card">
+      <h4>${r.title}</h4><p>${r.body}</p></div>`).join('');
+
+  // Suporte RM
+  const lastPerf = perf.length ? perf[perf.length-1] : {};
+  document.getElementById('rm-support-content').innerHTML = `
+    <strong>Resumo para análise RM</strong><br><br>
+    Código: <strong>${d.code}</strong> &nbsp;|&nbsp;
+    Status: <strong>${info.status || '—'}</strong><br><br>
+    <strong>Último mês:</strong>
+    Fat. R$${fmtNum(lastPerf.fat_imovel||0)} &nbsp;|&nbsp;
+    Occ. ${(lastPerf.occ_imovel||0).toFixed(1)}% &nbsp;|&nbsp;
+    Preço R$${fmtNum(lastPerf.preco_imovel||0)}<br><br>
+    <strong>Concorrentes (${lastPerf.n_concorrentes||0} listagens):</strong>
+    Fat. R$${fmtNum(lastPerf.fat_concorrentes||0)} &nbsp;|&nbsp;
+    Occ. ${(lastPerf.occ_concorrentes||0).toFixed(1)}% &nbsp;|&nbsp;
+    Preço R$${fmtNum(lastPerf.preco_concorrentes||0)}<br><br>
+    <strong>Preços especiais:</strong> ${sp.length ? sp.map(p=>
+      `${p.price_type} R$${fmtNum(p.value)}${p.start_date?' de '+fmtDate(p.start_date):''}`
+    ).join(' | ') : 'nenhum'}<br><br>
+    <em>Dados gerados em ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}.</em>
+  `;
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.getElementById('tab-dados').style.display   = name === 'dados'   ? '' : 'none';
+  document.getElementById('tab-analise').style.display = name === 'analise' ? '' : 'none';
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0 && name === 'dados') || (i === 1 && name === 'analise'));
+  });
+}
+
+// ── Demo (SCO0014) ────────────────────────────────────────────────
+function carregarDemo() {
+  document.getElementById('code-input').value = 'SCO0014';
+  const demo = {
+    code: 'SCO0014',
+    info: { code: 'SCO0014', status: 'Active', activation_date: '2025-03-20' },
+    grupos: [
+      { group_type: 'Categoria', group_name: 'JR' },
+      { group_type: 'Poligono',  group_name: 'Saco dos Limões' },
+    ],
+    precos_especiais: [
+      { price_type: 'Mínimo', value: 90, start_date: null, end_date: null, note: 'Mínimo global' },
+    ],
+    performance: [
+      { mes:'2025-04-01', fat_imovel:772,  fat_concorrentes:1118, occ_imovel:15.8, occ_concorrentes:66.3, preco_imovel:233, preco_concorrentes:172, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-05-01', fat_imovel:0,    fat_concorrentes:901,  occ_imovel:0,    occ_concorrentes:43.4, preco_imovel:161, preco_concorrentes:145, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-06-01', fat_imovel:2552, fat_concorrentes:611,  occ_imovel:93.3, occ_concorrentes:32.0, preco_imovel:118, preco_concorrentes:139, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-07-01', fat_imovel:1718, fat_concorrentes:689,  occ_imovel:64.5, occ_concorrentes:46.6, preco_imovel:115, preco_concorrentes:144, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-08-01', fat_imovel:1969, fat_concorrentes:950,  occ_imovel:61.3, occ_concorrentes:46.6, preco_imovel:132, preco_concorrentes:144, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-09-01', fat_imovel:3342, fat_concorrentes:843,  occ_imovel:100,  occ_concorrentes:38.4, preco_imovel:168, preco_concorrentes:164, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-10-01', fat_imovel:2479, fat_concorrentes:1002, occ_imovel:75.9, occ_concorrentes:51.9, preco_imovel:216, preco_concorrentes:152, dias_bloqueados:2,  n_concorrentes:41 },
+      { mes:'2025-11-01', fat_imovel:1106, fat_concorrentes:1731, occ_imovel:26.7, occ_concorrentes:67.6, preco_imovel:198, preco_concorrentes:177, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2025-12-01', fat_imovel:2212, fat_concorrentes:3968, occ_imovel:25.8, occ_concorrentes:73.9, preco_imovel:231, preco_concorrentes:309, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2026-01-01', fat_imovel:7567, fat_concorrentes:6086, occ_imovel:93.5, occ_concorrentes:85.7, preco_imovel:306, preco_concorrentes:320, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2026-02-01', fat_imovel:5581, fat_concorrentes:4462, occ_imovel:85.7, occ_concorrentes:80.9, preco_imovel:281, preco_concorrentes:262, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2026-03-01', fat_imovel:4783, fat_concorrentes:2099, occ_imovel:87.1, occ_concorrentes:68.1, preco_imovel:244, preco_concorrentes:208, dias_bloqueados:0,  n_concorrentes:41 },
+      { mes:'2026-04-01', fat_imovel:2833, fat_concorrentes:1224, occ_imovel:83.3, occ_concorrentes:53.0, preco_imovel:137, preco_concorrentes:175, dias_bloqueados:0,  n_concorrentes:41 },
+    ],
+    calendario: gerarCalDemo(),
+    warnings: ['DEMO — dados reais requerem servidor Python']
+  };
+  renderDashboard(demo);
+}
+
+function gerarCalDemo() {
+  const result = [];
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 0; i < 60; i++) {
+    const d2 = new Date(today); d2.setDate(today.getDate() + i);
+    const dow = d2.getDay();
+    const base = [120,130,130,130,150,180,160][dow];
+    const price = Math.round(base + (Math.random() - 0.5) * 40);
+    result.push({ date: d2.toISOString().substring(0,10), price, min_stay: 2 });
+  }
+  return result;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function fmtNum(n) {
+  if (n == null || isNaN(n)) return '—';
+  return Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  return s.toString().substring(0, 10);
+}
+function fmtMes(s) {
+  if (!s) return '';
+  const d = new Date(s + (s.length === 7 ? '-01' : ''));
+  return d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })
+           .replace('. ', '/').replace('.', '');
+}
+function copyText(t) {
+  navigator.clipboard.writeText(t).catch(() => {});
+  event.target.textContent = 'Copiado!';
+  setTimeout(() => event.target.textContent = 'Copiar', 1500);
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  checkServer().then(online => {
+    if (online) {
+      document.getElementById('srv-dot').className  = 'status-dot online';
+      document.getElementById('srv-label').textContent = 'Servidor online — pronto para buscar';
+    } else {
+      document.getElementById('srv-dot').className  = 'status-dot offline';
+      document.getElementById('srv-label').textContent = 'Servidor offline — modo demo disponível';
+    }
+  });
+});
+</script>
+</body>
+</html>

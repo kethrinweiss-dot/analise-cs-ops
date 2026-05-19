@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CS Ops · CCI003 | Seazone</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+    .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+    .header-logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .header-logo span { color: #e53935; }
+    .header-subtitle { font-size: 12px; opacity: 0.55; margin-top: 3px; }
+    .header-badge { background: rgba(229,57,53,0.15); border: 1px solid rgba(229,57,53,0.35); color: #ef9a9a; font-size: 11px; padding: 5px 12px; border-radius: 20px; }
+    .search-bar { background: white; padding: 14px 28px; border-bottom: 1px solid #e8eaed; display: flex; align-items: center; gap: 12px; }
+    .search-label { font-size: 13px; font-weight: 700; color: #555; white-space: nowrap; }
+    .search-input { border: 2px solid #e0e0e0; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 700; width: 170px; outline: none; transition: border-color 0.2s; text-transform: uppercase; letter-spacing: 1px; }
+    .search-input:focus { border-color: #e53935; }
+    .search-btn { background: #e53935; color: white; border: none; padding: 10px 22px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+    .search-btn:hover { background: #c62828; }
+    .search-hint { font-size: 12px; color: #aaa; font-style: italic; }
+    .content { max-width: 1400px; margin: 0 auto; padding: 20px 24px 40px; }
+    .property-banner { background: white; border-radius: 14px; padding: 20px 28px; margin-bottom: 16px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); display: flex; align-items: center; justify-content: space-between; border-left: 5px solid #e53935; }
+    .prop-title { display: flex; align-items: center; gap: 12px; }
+    .property-code { font-size: 30px; font-weight: 900; color: #1a1a2e; letter-spacing: -1px; }
+    .status-pill { background: #e8f5e9; color: #2e7d32; font-size: 12px; font-weight: 700; padding: 4px 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; }
+    .status-pill.inactive { background: #fce4ec; color: #c62828; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #43a047; }
+    .status-dot.inactive { background: #ef5350; }
+    .prop-cat { font-size: 13px; color: #777; margin-top: 6px; }
+    .prop-meta { display: flex; gap: 28px; }
+    .meta-item { text-align: center; }
+    .meta-label { font-size: 10px; color: #aaa; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+    .meta-value { font-size: 16px; font-weight: 800; color: #1a1a2e; margin-top: 3px; }
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .kpi-card { background: white; border-radius: 14px; padding: 18px 22px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); }
+    .kpi-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.9px; color: #aaa; margin-bottom: 12px; }
+    .kpi-row { display: flex; gap: 14px; align-items: flex-start; }
+    .kpi-side { flex: 1; }
+    .kpi-side-lbl { font-size: 10px; color: #bbb; font-weight: 700; text-transform: uppercase; margin-bottom: 3px; }
+    .kpi-val { font-size: 24px; font-weight: 900; }
+    .kpi-val.blue { color: #1565c0; } .kpi-val.red { color: #c62828; }
+    .kpi-sub { font-size: 11px; color: #bbb; margin-top: 2px; }
+    .kpi-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; margin-top: 5px; }
+    .tag-pos { background: #e8f5e9; color: #2e7d32; } .tag-neg { background: #ffebee; color: #c62828; } .tag-warn { background: #fff8e1; color: #f57f17; }
+    .kpi-sep { width: 1px; background: #f0f0f0; flex-shrink: 0; }
+    .kpi-center { text-align: center; padding-top: 4px; }
+    .kpi-big { font-size: 44px; font-weight: 900; color: #1a1a2e; line-height: 1; }
+    .kpi-big-sub { font-size: 12px; color: #aaa; margin-top: 6px; }
+    .tabs { display: flex; border-bottom: 2px solid #e8eaed; margin-bottom: 20px; gap: 4px; }
+    .tab { padding: 12px 26px; font-size: 14px; font-weight: 700; cursor: pointer; color: #bbb; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s; border-radius: 6px 6px 0 0; }
+    .tab.active { color: #e53935; border-bottom-color: #e53935; background: #fff5f5; }
+    .tab:hover:not(.active) { color: #666; background: #fafafa; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .charts-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .charts-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .chart-card { background: white; border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); }
+    .chart-title { font-size: 13px; font-weight: 700; color: #333; margin-bottom: 4px; }
+    .chart-sub { font-size: 11px; color: #bbb; margin-bottom: 14px; }
+    .chart-wrap { position: relative; height: 230px; }
+    .chart-wrap.tall { height: 260px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .data-card { background: white; border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); }
+    .data-card-title { font-size: 13px; font-weight: 700; color: #333; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f8f9fa; padding: 8px 12px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #888; border-bottom: 1px solid #eee; }
+    td { padding: 10px 12px; border-bottom: 1px solid #f5f5f5; color: #444; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafafa; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; }
+    .b-min { background: #e3f2fd; color: #1565c0; } .b-fix { background: #fff3e0; color: #e65100; }
+    .b-max { background: #f3e5f5; color: #6a1b9a; } .b-ok { background: #e8f5e9; color: #2e7d32; }
+    .b-fail { background: #ffebee; color: #c62828; }
+    .cad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .cad-item { background: #f8f9fa; border-radius: 10px; padding: 12px 10px; text-align: center; }
+    .cad-lbl { font-size: 10px; color: #aaa; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px; }
+    .cad-val { font-size: 20px; font-weight: 900; color: #1a1a2e; }
+    .cad-sub { font-size: 10px; color: #bbb; margin-top: 2px; }
+    .cal-legend { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 11px; font-weight: 600; }
+    .cal-dot { width: 10px; height: 10px; border-radius: 3px; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 14px; }
+    .cal-hdr { font-size: 10px; font-weight: 700; text-align: center; color: #aaa; padding: 4px 0; }
+    .cal-day { border-radius: 8px; padding: 7px 5px; text-align: center; }
+    .cal-day-d { font-size: 10px; color: #aaa; margin-bottom: 3px; }
+    .cal-day-p { font-size: 12px; font-weight: 800; }
+    .cal-empty { background: transparent; }
+    .cal-high { background: #e8f5e9; } .cal-high .cal-day-p { color: #2e7d32; }
+    .cal-med  { background: #fff8e1; } .cal-med  .cal-day-p { color: #f57f17; }
+    .cal-low  { background: #ffebee; } .cal-low  .cal-day-p { color: #c62828; }
+    .cal-occ  { background: #e3f2fd; } .cal-occ  .cal-day-p { color: #1565c0; font-style: italic; font-size: 10px; }
+    .vendas-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .venda-chip { background: #f5f7fa; border-radius: 8px; padding: 8px 12px; font-size: 12px; border: 1px solid #eee; }
+    .venda-chip strong { color: #1a1a2e; }
+    .alert-box { border-radius: 10px; padding: 13px 16px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; font-size: 13px; line-height: 1.6; }
+    .alert-warn { background: #fff8e1; border-left: 4px solid #ffc107; }
+    .alert-danger { background: #ffebee; border-left: 4px solid #ef5350; }
+    .alert-ok { background: #e8f5e9; border-left: 4px solid #4caf50; }
+    .alert-info { background: #e3f2fd; border-left: 4px solid #2196f3; }
+    .alert-icon { font-size: 18px; flex-shrink: 0; }
+    .section-title { font-size: 15px; font-weight: 800; color: #1a1a2e; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .section-title .ico { font-size: 18px; }
+    .a-card { background: white; border-radius: 14px; padding: 22px 24px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); margin-bottom: 16px; }
+    .a-list { list-style: none; }
+    .a-list li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f5f5f5; font-size: 14px; line-height: 1.6; color: #444; }
+    .a-list li:last-child { border-bottom: none; }
+    .a-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 8px; }
+    .d-g { background: #4caf50; } .d-r { background: #ef5350; } .d-y { background: #ffc107; } .d-b { background: #2196f3; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .meta-box { background: #f8f9fa; border-radius: 10px; padding: 14px; }
+    .meta-box-lbl { font-size: 11px; color: #aaa; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .meta-box-val { font-size: 15px; font-weight: 800; color: #1a1a2e; }
+    .meta-note { font-size: 11px; color: #aaa; margin-top: 4px; }
+    .suporte-box { background: linear-gradient(135deg, #fff8e1, #fffde7); border: 1px solid #ffe082; border-radius: 12px; padding: 18px 22px; margin-top: 16px; }
+    .suporte-box h4 { font-size: 13px; font-weight: 800; color: #f57f17; margin-bottom: 12px; }
+    .suporte-chips { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .s-chip { background: white; border: 1px solid #ffe082; border-radius: 8px; padding: 6px 14px; font-size: 13px; color: #555; }
+    .s-chip strong { color: #1a1a2e; }
+    .suporte-motivo { font-size: 13px; color: #666; font-style: italic; background: white; border-radius: 8px; padding: 10px 14px; border: 1px solid #ffe082; }
+    .footer { text-align: center; font-size: 11px; color: #ccc; padding: 24px; margin-top: 8px; }
+    @media(max-width:1100px) { .charts-row { grid-template-columns: 1fr; } .charts-row2 { grid-template-columns: 1fr; } .kpi-grid { grid-template-columns: 1fr 1fr; } .two-col { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-logo">sea<span>zone</span> <span style="font-size:14px;opacity:0.4;font-weight:400;">·</span> CS Ops</div>
+    <div class="header-subtitle">Análise de Imóvel — dados em tempo real do data lake Nekt + Athena</div>
+  </div>
+  <div class="header-badge">🤖 Gerado por Claude · 18/05/2026</div>
+</div>
+
+<div class="search-bar">
+  <span class="search-label">Imóvel</span>
+  <input type="text" class="search-input" id="searchCode" value="CCI003" placeholder="ex: SCO0014" onkeydown="if(event.key==='Enter')buscar()">
+  <button class="search-btn" onclick="buscar()">🔍 Analisar</button>
+  <span class="search-hint">Para outro imóvel, use <strong>/cs-ops-dashboard [CÓDIGO]</strong> no Claude Code</span>
+</div>
+
+<div class="content">
+
+  <div class="property-banner">
+    <div class="prop-left">
+      <div class="prop-title">
+        <span class="property-code">CCI003</span>
+        <span class="status-pill ">
+          <span class="status-dot "></span>
+          Active
+        </span>
+      </div>
+      <div class="prop-cat">
+        Florianopolis-Ingleses_Norte-apartamento-TOP-2Q &nbsp;·&nbsp;
+        Polígono: Florianopolis-Ingleses_Norte &nbsp;·&nbsp;
+        Ativado em 29/09/2023 &nbsp;·&nbsp;
+        Microrregião: SC-LITORAL
+      </div>
+    </div>
+    <div class="prop-meta">
+      <div class="meta-item"><div class="meta-label">Carteira</div><div class="meta-value">--</div></div>
+      <div class="meta-item"><div class="meta-label">Strata</div><div class="meta-value">TOP</div></div>
+      <div class="meta-item"><div class="meta-label">Quartos</div><div class="meta-value">2</div></div>
+      <div class="meta-item"><div class="meta-label">Cleaning Fee</div><div class="meta-value">R$307</div></div>
+      <div class="meta-item"><div class="meta-label">Sazonalidade</div><div class="meta-value" style="font-size:13px">Região quente</div></div>
+      <div class="meta-item"><div class="meta-label">Região</div><div class="meta-value" style="font-size:13px">Florianópolis · SC · Ingleses do Rio Vermelho</div></div>
+    </div>
+  </div>
+
+  
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-title">Ocupação — Abr/2026 (último mês completo)</div>
+      <div class="kpi-row">
+        <div class="kpi-side">
+          <div class="kpi-side-lbl">🏠 Imóvel</div>
+          <div class="kpi-val blue">13%</div>
+          <div class="kpi-sub">4 dias / 30 disponíveis</div>
+          <span class="kpi-tag tag-neg">-29pp abaixo</span>
+        </div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-side">
+          <div class="kpi-side-lbl">🏢 Concorrência</div>
+          <div class="kpi-val red">43%</div>
+          <div class="kpi-sub">média 5 concorrentes</div>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title">Faturamento Bruto — Abr/2026</div>
+      <div class="kpi-row">
+        <div class="kpi-side">
+          <div class="kpi-side-lbl">🏠 Imóvel</div>
+          <div class="kpi-val blue" style="font-size:19px;">R$1,239</div>
+          <div class="kpi-sub">sem taxa de limpeza</div>
+          <span class="kpi-tag tag-neg">-67% vs conc.</span>
+        </div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-side">
+          <div class="kpi-side-lbl">🏢 Concorrência</div>
+          <div class="kpi-val red" style="font-size:19px;">R$3,769</div>
+          <div class="kpi-sub">média dos conc.</div>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title">Preço Médio Ofertado — Abr/2026</div>
+      <div class="kpi-row">
+        <div class="kpi-side">
+          <div class="kpi-side-lbl">🏠 Imóvel (Airbnb)</div>
+          <div class="kpi-val blue" style="font-size:19px;">R$310</div>
+          <div class="kpi-sub">ADR / preço ofertado</div>
+          <span class="kpi-tag tag-pos">+5% vs conc.</span>
+        </div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-side">
+          <div class="kpi-side-lbl">🏢 Concorrência</div>
+          <div class="kpi-val red" style="font-size:19px;">R$294</div>
+          <div class="kpi-sub">média dos conc.</div>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title">Concorrentes Ativos · 18/05/2</div>
+      <div class="kpi-center">
+        <div class="kpi-big">5</div>
+        <div class="kpi-big-sub">TOP · 2Q · Florianopolis-Ingleses_Norte</div>
+        <div style="margin-top:10px;font-size:12px;color:#666;">
+          📌 Preço mínimo: <strong>R$0</strong> &nbsp;·&nbsp; 0 bloqueios futuros
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('dados')">📊 Dados</div>
+    <div class="tab" onclick="switchTab('analise')">🤖 Análise IA</div>
+  </div>
+
+  <div class="tab-content active" id="tab-dados">
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Faturamento Bruto Mensal</div>
+        <div class="chart-sub">Imóvel × Média Concorrentes · Abr/25 – Abr/26</div>
+        <div class="chart-wrap tall"><canvas id="cFat"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Ocupação Mensal %</div>
+        <div class="chart-sub">Imóvel × Concorrentes</div>
+        <div class="chart-wrap tall"><canvas id="cOcup"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Preço Médio (ADR)</div>
+        <div class="chart-sub">Imóvel × Concorrentes</div>
+        <div class="chart-wrap tall"><canvas id="cPreco"></canvas></div>
+      </div>
+    </div>
+
+    <div class="charts-row2">
+      <div class="two-col" style="margin-bottom:0">
+        <div class="data-card">
+          <div class="data-card-title">
+            Regras de Preço Especial (ativas)
+            <span class="badge b-min">1 regras</span>
+          </div>
+          <table>
+            <thead><tr><th>Tipo</th><th>Valor</th><th>Vigência</th><th>Observação</th></tr></thead>
+            <tbody><tr>
+          <td><span class="badge b-min">Cleaning</span></td>
+          <td><strong>R$307</strong></td>
+          <td style="font-size:12px">permanente</td>
+          <td style="font-size:12px">Taxa de limpeza configurada</td>
+        </tr></tbody>
+          </table>
+        </div>
+        <div class="data-card">
+          <div class="data-card-title">Cadência de Reservas</div>
+          
+        <div class="cad-grid">
+          <div class="cad-item"><div class="cad-lbl">d+15</div><div class="cad-val">0</div><div class="cad-sub">diárias</div></div>
+          <div class="cad-item"><div class="cad-lbl">d+60</div><div class="cad-val">0</div><div class="cad-sub">diárias</div></div>
+          <div class="cad-item"><div class="cad-lbl">d+180</div><div class="cad-val">0</div><div class="cad-sub">diárias</div></div>
+          <div class="cad-item"><div class="cad-lbl">Bloq. d+15</div><div class="cad-val" style="color:#4caf50">0</div><div class="cad-sub">bloqueios</div></div>
+          <div class="cad-item"><div class="cad-lbl">Bloq. d+60</div><div class="cad-val" style="color:#4caf50">0</div><div class="cad-sub">bloqueios</div></div>
+          <div class="cad-item"><div class="cad-lbl">Cad. 30d</div><div class="cad-val">0.00</div><div class="cad-sub">diárias/dia</div></div>
+        </div>
+        <div class="vendas-row">
+          <span class="venda-chip"><strong>d-1:</strong> R$0 · 0 res.</span>
+          <span class="venda-chip"><strong>d-7:</strong> R$0 · 0 res.</span>
+          <span class="venda-chip"><strong>d-15:</strong> R$0</span>
+          <span class="venda-chip"><strong>d-30:</strong> R$1,179</span>
+          <span class="venda-chip"><strong>d-60:</strong> R$3,779</span>
+        </div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Bloqueios por Mês</div>
+        <div class="chart-sub">Dias bloqueados no calendário · Abr/25 – Abr/26</div>
+        <div class="chart-wrap"><canvas id="cBloq"></canvas></div>
+      </div>
+    </div>
+
+    
+    <div class="data-card">
+      <div class="data-card-title">
+        Preços Ofertados — Próximos 30 dias
+        <div class="cal-legend">
+          <div style="display:flex;align-items:center;gap:4px"><div class="cal-dot" style="background:#c8e6c9"></div><span style="color:#2e7d32">≥R$294 · mercado</span></div>
+          <div style="display:flex;align-items:center;gap:4px"><div class="cal-dot" style="background:#fff9c4"></div><span style="color:#f57f17">R$235-293 · abaixo</span></div>
+          <div style="display:flex;align-items:center;gap:4px"><div class="cal-dot" style="background:#ffcdd2"></div><span style="color:#c62828"><R$235 · gap/promo</span></div>
+          <div style="display:flex;align-items:center;gap:4px"><div class="cal-dot" style="background:#bbdefb"></div><span style="color:#1565c0">Ocupado</span></div>
+        </div>
+      </div>
+      <div class="calendar-grid"><div class="cal-hdr">Dom</div><div class="cal-hdr">Seg</div><div class="cal-hdr">Ter</div><div class="cal-hdr">Qua</div><div class="cal-hdr">Qui</div><div class="cal-hdr">Sex</div><div class="cal-hdr">Sáb</div><div class="cal-empty"></div><div class="cal-day cal-occ"><div class="cal-day-d">18/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">19/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">20/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">21/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">22/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">23/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">24/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">25/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">26/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">27/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">28/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">29/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">30/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">31/05</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">01/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">02/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">03/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">04/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">05/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">06/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">07/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">08/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">09/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">10/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">11/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">12/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">13/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">14/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">15/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">16/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">17/06</div><div class="cal-day-p">Ocup.</div></div><div class="cal-day cal-occ"><div class="cal-day-d">18/06</div><div class="cal-day-p">Ocup.</div></div></div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-analise">
+    <div style="background:#e3f2fd;border-radius:10px;padding:13px 18px;margin-bottom:18px;font-size:13px;color:#1565c0;display:flex;gap:10px;align-items:center;">
+      <span style="font-size:20px;">🤖</span>
+      <div>Análise gerada por IA com base no data lake Seazone &nbsp;·&nbsp; <strong>Janela: 13 meses (Abr/25 – Abr/26)</strong> &nbsp;·&nbsp; Gerado em 18/05/2026</div>
+    </div>
+
+    <div class="section-title"><span class="ico">🚨</span>Alertas Prioritários</div>
+    <div class="a-card"><div class="alert-box alert-danger"><span class="alert-icon">🚧</span><div><strong>Bloqueios proprietários comprometendo receita —</strong> 47 noites bloqueadas no período (Set/25: 11n · Mar/26: 18n · Abr/26: 14n). Em Mar/26 e Abr/26 isso representou 58% e 47% do calendário, derrubando a ocupação para 16% e 13%.</div></div>
+<div class="alert-box alert-danger"><span class="alert-icon">📉</span><div><strong>Pipeline futuro praticamente zerado —</strong> Zero noites vendidas nos próximos 60 dias. Único registro futuro é bloqueio contínuo de 333 noites (Owner use 01/08/2026 → 30/06/2027). Receita de curto prazo em risco crítico.</div></div>
+<div class="alert-box alert-warn"><span class="alert-icon">⚙️</span><div><strong>Sem precificação RM configurada —</strong> fact_pricing_rm_daily.daily_price está nulo para os próximos 30 dias. Cadência depende totalmente de OTA dinâmica sem governança Seazone.</div></div>
+</div>
+
+    <div class="section-title"><span class="ico">✅</span>Pontos Fortes</div>
+    <div class="a-card"><ul class="a-list"><li><span class="a-dot d-g"></span><div>Fev/26 foi pico de performance: 89% de ocupação (vs 76% concorrência) com ADR R$636 — mês de melhor execução do período.</div></li>
+<li><span class="a-dot d-g"></span><div>Jan/26 entregou faturamento de R$11.1k mesmo com 7 noites bloqueadas pelo proprietário.</div></li>
+<li><span class="a-dot d-g"></span><div>Dez/25 com ADR R$859 (vs R$675 dos concorrentes) — boa monetização de alta temporada.</div></li>
+<li><span class="a-dot d-g"></span><div>Nov/25 com 67% de ocupação atendeu o benchmark de concorrentes na categoria TOP-2Q.</div></li>
+</ul></div>
+
+    <div class="section-title"><span class="ico">📊</span>Análise de Padrão</div>
+    <div class="a-card"><div style="font-size:14px;color:#444;line-height:1.75">Imóvel apresenta sazonalidade clássica de Ingleses Norte com pico em Dez/25–Fev/26 e vale em Mai–Ago/25. Performou abaixo da concorrência em ocupação em quase todos os meses (gap médio de ~25pp), mas conseguiu ADR competitivo em Dez/25 (+27% vs conc.) e Fev/26 (-9% vs conc.). O ADR de Jan/26 (R$652) ficou 30% abaixo dos concorrentes (R$934), sugerindo subprecificação na semana de pico.<br><br>O fator dominante de underperformance NÃO é preço, mas <strong>disponibilidade comprometida</strong>: o uso intensivo do calendário para fins proprietários (47 noites em 13 meses + bloqueio futuro de 11 meses contínuos) inviabiliza a operação comercial. Pipeline futuro zerado indica que esta condição já está afetando aquisição de novas reservas. Sem destravar o calendário, o imóvel não tem como atingir metas de receita.</div></div>
+
+    <div class="section-title"><span class="ico">🎯</span>Metas</div>
+    <div class="a-card">
+      <div class="meta-grid">
+        <div class="meta-box">
+          <div class="meta-box-lbl">Meta AWS</div>
+          <div class="meta-box-val">R$1.239 &nbsp;<span class="badge b-fail">Não atingiu</span></div>
+          <div class="meta-note">Meta (conc.): R$3.769 &nbsp;·&nbsp; Gap: <strong>-R$2.530</strong></div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-box-lbl">Meta Histórica</div>
+          <div class="meta-box-val">R$1.239 &nbsp;<span class="badge b-ok">Atingiu ✓</span></div>
+          <div class="meta-note">Período anterior: R$859</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-box-lbl">Elegibilidade AWS</div>
+          <div class="meta-box-val"><span class="badge b-fail">Não elegível</span></div>
+          <div class="meta-note">Imóvel não elegível para avaliação AWS</div>
+        </div>
+        <div class="meta-box">
+          <div class="meta-box-lbl">Grandes Operações</div>
+          <div class="meta-box-val" style="color:#aaa;font-size:13px">Bloqueio 11 meses (08/26→06/27)</div>
+          <div class="meta-note">Eventos / grandes operações no período</div>
+        </div>
+      </div></div>
+
+    <div class="section-title"><span class="ico">🔧</span>Ações Recomendadas</div>
+    <div class="a-card"><ul class="a-list"><li><span class="a-dot d-r"></span><div><strong>[Urgente]</strong> Validar com proprietário o bloqueio contínuo de 11 meses (01/08/2026 → 30/06/2027). Sem destravar parte do período, faturamento de alta temporada 2026/27 fica integralmente comprometido.</div></li>
+<li><span class="a-dot d-r"></span><div><strong>[Urgente]</strong> Revisar política de Owner use: 47 noites bloqueadas em 13 meses é incompatível com modelo Seazone. Acionar Customer Success para alinhamento contratual.</div></li>
+<li><span class="a-dot d-y"></span><div><strong>[Atenção]</strong> Configurar precificação RM no fact_pricing_rm_daily — categoria TOP-2Q de Ingleses Norte deve operar com dynamic pricing governado, não OTA-driven.</div></li>
+<li><span class="a-dot d-y"></span><div><strong>[Atenção]</strong> Recalibrar ADR de alta temporada: gap de R$282 em Jan/26 vs concorrentes (R$652 vs R$934) sugere subprecificação na semana de Réveillon/janeiro.</div></li>
+<li><span class="a-dot d-b"></span><div><strong>[Monitorar]</strong> Pipeline d+15/d+60 zerado — abrir campanha last-minute para Mai–Jul/26 antes que vire receita perdida.</div></li>
+</ul></div>
+
+    <div class="suporte-box">
+      <h4>📋 Informações para Abertura de Suporte RM</h4>
+      <div class="suporte-chips">
+        <span class="s-chip"><strong>Código:</strong> CCI003</span>
+        <span class="s-chip"><strong>Carteira:</strong> --</span>
+        <span class="s-chip"><strong>Categoria:</strong> Florianopolis-Ingleses_Norte-apartamento-TOP-2Q</span>
+        <span class="s-chip"><strong>Strata:</strong> TOP · 2 Quarto(s)</span>
+        <span class="s-chip"><strong>Cleaning Fee:</strong> R$307</span>
+        <span class="s-chip"><strong>Preço Mínimo:</strong> R$0</span>
+      </div>
+      <div class="suporte-motivo">💬 Imóvel CCI003 (TOP-2Q Ingleses Norte) com 47 noites bloqueadas em 13 meses + bloqueio futuro contínuo de 333 noites. Necessária revisão urgente do contrato de Owner use e configuração de precificação RM dinâmica.</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">Seazone CS Ops Tool &nbsp;·&nbsp; Data: Nekt (AWS Athena) &nbsp;·&nbsp; Gerado por Claude em 18/05/2026 &nbsp;·&nbsp; Para novo imóvel: <strong>/cs-ops-dashboard [CÓDIGO]</strong></div>
+
+<script>
+const LABELS = ["Abr/25", "Mai/25", "Jun/25", "Jul/25", "Ago/25", "Set/25", "Out/25", "Nov/25", "Dez/25", "Jan/26", "Fev/26", "Mar/26", "Abr/26"];
+const FAT_I  = [4186, 868, 1523, 2137, 421, 0, 2189, 5525, 11173, 11088, 17182, 859, 1239];
+const FAT_C  = [5023, 3123, 3125, 2899, 2239, 4058, 5416, 6859, 14979, 24477, 14906, 8322, 3769];
+const OCC_I  = [30.0, 9.7, 30.0, 38.7, 6.5, 0.0, 19.4, 66.7, 35.5, 58.1, 89.3, 16.1, 13.3];
+const OCC_C  = [38.7, 35.5, 48.3, 45.8, 37.1, 62.0, 60.0, 67.3, 71.6, 84.5, 75.7, 56.8, 42.7];
+const PRC_I  = [465, 217, 190, 178, 210, 0, 243, 325, 859, 652, 636, 286, 310];
+const PRC_C  = [433, 284, 215, 204, 195, 218, 291, 340, 675, 934, 703, 473, 294];
+const BLOQ   = [0, 0, 0, 0, 0, 11, 1, 0, 1, 7, 2, 18, 14];
+const FUTURE = {};
+
+const BASE_OPTS = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{
+    legend:{position:'top',labels:{font:{size:11},boxWidth:12,padding:8}},
+    tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw}`}}
+  },
+  scales:{
+    x:{grid:{display:false},ticks:{font:{size:10},maxRotation:45}},
+    y:{grid:{color:'#f5f5f5'},ticks:{font:{size:10}}}
+  }
+};
+
+new Chart(document.getElementById('cFat'),{
+  type:'bar',
+  data:{labels:LABELS,datasets:[
+    {label:'🏠 Imóvel R$',data:FAT_I,backgroundColor:'rgba(21,101,192,0.82)',borderRadius:5},
+    {label:'🏢 Concorrência R$',data:FAT_C,backgroundColor:'rgba(229,57,53,0.72)',borderRadius:5}
+  ]},
+  options:{...BASE_OPTS,
+    plugins:{...BASE_OPTS.plugins,tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: R$${ctx.raw.toLocaleString('pt-BR')}`}}},
+    scales:{...BASE_OPTS.scales,y:{...BASE_OPTS.scales.y,ticks:{font:{size:10},callback:v=>`R$${(v/1000).toFixed(1)}k`}}}
+  }
+});
+
+new Chart(document.getElementById('cOcup'),{
+  type:'line',
+  data:{labels:LABELS,datasets:[
+    {label:'🏠 Imóvel %',data:OCC_I,borderColor:'#1565c0',backgroundColor:'rgba(21,101,192,0.06)',tension:0.3,pointRadius:3,fill:true},
+    {label:'🏢 Concorrência %',data:OCC_C,borderColor:'#e53935',borderDash:[5,4],backgroundColor:'transparent',tension:0.3,pointRadius:3}
+  ]},
+  options:{...BASE_OPTS,
+    plugins:{...BASE_OPTS.plugins,tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%`}}},
+    scales:{...BASE_OPTS.scales,y:{...BASE_OPTS.scales.y,min:0,max:105,ticks:{font:{size:10},callback:v=>`${v}%`}}}
+  }
+});
+
+new Chart(document.getElementById('cPreco'),{
+  type:'line',
+  data:{labels:LABELS,datasets:[
+    {label:'🏠 Imóvel R$',data:PRC_I,borderColor:'#1565c0',backgroundColor:'rgba(21,101,192,0.06)',tension:0.3,pointRadius:3,fill:true},
+    {label:'🏢 Concorrência R$',data:PRC_C,borderColor:'#e53935',borderDash:[5,4],backgroundColor:'transparent',tension:0.3,pointRadius:3}
+  ]},
+  options:{...BASE_OPTS,
+    plugins:{...BASE_OPTS.plugins,tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: R$${ctx.raw}`}}},
+    scales:{...BASE_OPTS.scales,y:{...BASE_OPTS.scales.y,ticks:{font:{size:10},callback:v=>`R$${v}`}}}
+  }
+});
+
+new Chart(document.getElementById('cBloq'),{
+  type:'bar',
+  data:{labels:LABELS,datasets:[{
+    label:'Dias Bloqueados',data:BLOQ,
+    backgroundColor:BLOQ.map(v=>v>0?'rgba(229,57,53,0.8)':'rgba(210,210,210,0.4)'),
+    borderRadius:5
+  }]},
+  options:{...BASE_OPTS,
+    plugins:{...BASE_OPTS.plugins,legend:{display:false}},
+    scales:{...BASE_OPTS.scales,y:{...BASE_OPTS.scales.y,min:0,ticks:{stepSize:1,font:{size:10}}}}
+  }
+});
+
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['dados','analise'][i]===name));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.toggle('active',c.id==='tab-'+name));
+}
+
+function buscar(){
+  const code=document.getElementById('searchCode').value.trim().toUpperCase();
+  if(code !== 'CCI003'){
+    alert(`Para analisar "${code}", use no Claude Code:\n\n/cs-ops-dashboard ${code}\n\nO dashboard será gerado em ~2 minutos com dados reais.`);
+    return;
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
